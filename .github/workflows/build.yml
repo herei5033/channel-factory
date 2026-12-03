@@ -56,8 +56,17 @@ jobs:
         with:
           name: ChannelFactory
           path: dist/ChannelFactory.exe
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Версия из app/__init__.py
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path app/__init__.py -Pattern '"(.+)"').Matches[0].Groups[1].Value
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - name: Release (пуш в main → релиз v<версия>; тот же номер — файл заменяется)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          name: Channel Factory v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           files: dist/ChannelFactory.exe
