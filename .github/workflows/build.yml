@@ -32,6 +32,8 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - name: Скрытый запуск .bat на Windows (журнал, pause, остановка)
         shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           $d = "$env:RUNNER_TEMP\cp"; New-Item -ItemType Directory -Force -Path $d | Out-Null
           Set-Content -Path "$d\start.bat" -Value "@echo off`r`necho Starting server`r`nping -n 30 127.0.0.1 >nul`r`npause" -Encoding ascii
