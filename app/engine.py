@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import threading
 import time
 import traceback
@@ -15,6 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import comfy as C
+from . import comfy_proc
 from . import media
 from . import youtube as yt
 from .config import Settings, load_settings
@@ -536,9 +536,35 @@ class Engine:
         if not self._has_work():
             return
         self._last_comfy_start = time.time()
-        flags = subprocess.CREATE_NEW_CONSOLE if hasattr(subprocess, "CREATE_NEW_CONSOLE") else 0
-        subprocess.Popen(["cmd", "/c", bat], cwd=str(Path(bat).parent), creationflags=flags)
-        self.ws.log("ComfyUI не отвечал — запускаю")
+        res = comfy_proc.start(bat, self.ws.root, self.settings.comfy_hidden)
+        self.ws.log(f"ComfyUI не отвечал — {res}")
+
+    # ---------- ручное управление ComfyUI ----------
+
+    def comfy_port(self) -> int:
+        try:
+            return int(self.settings.comfy_url.rsplit(":", 1)[1].split("/")[0])
+        except (IndexError, ValueError):
+            return 8188
+
+    def comfy_start(self) -> str:
+        if self.comfy.alive():
+            return "уже работает"
+        self._last_comfy_start = time.time()
+        res = comfy_proc.start(self.settings.comfy_start_bat, self.ws.root, self.settings.comfy_hidden)
+        self.ws.log(f"ComfyUI {res}")
+        return res
+
+    def comfy_stop(self) -> str:
+        self._last_comfy_start = time.time()  # не перезапускать автоматически 10 минут
+        res = comfy_proc.stop(self.comfy_port())
+        self.ws.log(f"ComfyUI {res}")
+        return res
+
+    def comfy_restart(self) -> str:
+        self.comfy_stop()
+        comfy_proc.wait_down(self.comfy.alive)
+        return self.comfy_start()
 
     # ---------- статистика ----------
 

@@ -34,7 +34,7 @@ def _setup_logging() -> None:
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
-def _tray(url: str, on_exit) -> None:
+def _tray(url: str, on_exit, engine=None) -> None:
     try:
         import pystray
         from PIL import Image, ImageDraw
@@ -47,6 +47,9 @@ def _tray(url: str, on_exit) -> None:
     d.polygon([(24, 18), (24, 46), (46, 32)], fill=(255, 255, 255, 255))
     icon = pystray.Icon("ChannelFactory", img, f"Channel Factory {__version__}", menu=pystray.Menu(
         pystray.MenuItem("Открыть окно", lambda: webbrowser.open(url), default=True),
+        pystray.MenuItem("Перезапустить ComfyUI",
+                         lambda: threading.Thread(target=engine.comfy_restart, daemon=True).start()),
+        pystray.MenuItem("Остановить ComfyUI", lambda: engine.comfy_stop()),
         pystray.MenuItem("Выход", lambda: (icon.stop(), on_exit())),
     ))
     icon.run()
@@ -75,7 +78,7 @@ def main() -> None:
         engine.stop()
         server.should_exit = True
 
-    _tray(url, on_exit)
+    _tray(url, on_exit, engine)
 
 
 if __name__ == "__main__":

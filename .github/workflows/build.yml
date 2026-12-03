@@ -30,6 +30,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
+      - name: Скрытый запуск .bat на Windows (журнал, pause, остановка)
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\cp"; New-Item -ItemType Directory -Force -Path $d | Out-Null
+          Set-Content -Path "$d\start.bat" -Value "@echo off`r`necho Starting server`r`nping -n 30 127.0.0.1 >nul`r`npause" -Encoding ascii
+          python -c "import sys,time; sys.path.insert(0,'.'); from app import comfy_proc as c; from pathlib import Path; ws=Path(r'$d\ws'); print(c.start(r'$d\start.bat', ws)); time.sleep(3); t=c.tail(ws); print(repr(t)); assert 'Starting server' in t; r=c.stop(port=1); print(r); assert 'свой процесс' in r"
       - name: PyInstaller
         run: >
           pyinstaller --noconfirm --onefile --noconsole --name ChannelFactory --paths .
@@ -37,6 +43,7 @@ jobs:
           --collect-all imageio_ffmpeg
           --collect-data googleapiclient
           --hidden-import pystray._win32
+          --hidden-import psutil
           app/main.py
       - name: Smoke test (exe стартует и отвечает)
         shell: pwsh

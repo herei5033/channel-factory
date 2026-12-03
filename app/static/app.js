@@ -67,7 +67,7 @@ function render() {
   const nIdeas = S.ideas.proposed.length, nWait = S.episodes.filter((e) => e.state === "uploaded").length;
   $("#ideas-badge").textContent = nIdeas; $("#ideas-badge").classList.toggle("hidden", !nIdeas);
   $("#ep-badge").textContent = nWait; $("#ep-badge").classList.toggle("hidden", !nWait);
-  ({ overview, ideas, episodes, stats, log, settings })[tab]();
+  ({ overview, ideas, episodes, stats, comfy, log, settings })[tab]();
 }
 
 // ---------- обзор ----------
@@ -84,7 +84,8 @@ function overview() {
   $("#tab-overview").innerHTML = `
     ${!S.template_ok ? '<div class="card"><b>Нет шаблона H3.</b> <span class="muted">Загрузи h3_fast_api.json в Настройках — без него рендер не начнётся.</span></div>' : ""}
     <div class="grid">
-      <div class="card kpi"><div class="l">ComfyUI</div><div class="v">${a.comfy_alive ? '<span class="pill good">работает</span>' : '<span class="pill bad">не отвечает</span>'}</div></div>
+      <div class="card kpi"><div class="l">ComfyUI</div><div class="v">${a.comfy_alive ? '<span class="pill good">работает</span>' : '<span class="pill bad">не отвечает</span>'}</div>
+        <div class="row" style="margin-top:8px">${a.comfy_alive ? '<button class="btn" data-comfy="restart">Перезапуск</button><button class="btn bad" data-comfy="stop">Стоп</button>' : '<button class="btn primary" data-comfy="start">Запустить</button>'}</div></div>
       <div class="card kpi"><div class="l">Окно рендера</div><div class="v">${a.in_window ? '<span class="pill good">открыто</span>' : '<span class="pill">закрыто</span>'} ${a.paused ? '<span class="pill warn">пауза</span>' : ""}</div></div>
       <div class="card kpi"><div class="l">Очередь</div><div class="v">${q.shots} шотов</div><div class="l">${q.seconds ? `~${fmtDur(q.seconds)}${a.in_window && !a.paused ? `, до ~${clock(q.seconds)}` : ""}` : ""}</div></div>
       <div class="card kpi"><div class="l">YouTube</div><div class="v">${a.youtube ? '<span class="pill good">подключён</span>' : '<span class="pill warn">не подключён</span>'}</div></div>
@@ -95,6 +96,7 @@ function overview() {
       <button class="btn primary" style="margin-top:8px" onclick="document.querySelector('[data-tab=episodes]').click()">Открыть серии</button></div>` : ""}
     ${S.ideas.proposed.length ? `<div class="card"><h3>Новые идеи: ${S.ideas.proposed.length}</h3><button class="btn primary" onclick="document.querySelector('[data-tab=ideas]').click()">Выбрать</button></div>` : ""}
     <div class="muted small">Рабочая папка: ${esc(S.workspace)} · обновлено ${esc((a.updated || "").slice(11, 19))}</div>`;
+  bindComfy();
   $("#pause-btn").onclick = () => act(() => api("/api/engine/pause", { method: "POST", json: { paused: !a.paused } }));
 }
 
@@ -183,6 +185,30 @@ async function stats() {
   $("#st-refresh").onclick = () => act(() => api("/api/stats/refresh", { method: "POST" }), "Статистика обновлена").then(stats);
 }
 
+// ---------- ComfyUI ----------
+const COMFY_MSG = { start: "Запускаю ComfyUI…", stop: "ComfyUI остановлен", restart: "Перезапускаю ComfyUI…" };
+function bindComfy() {
+  document.querySelectorAll("[data-comfy]").forEach((b) => (b.onclick = () => {
+    const a = b.dataset.comfy;
+    if (a === "stop" && !confirm("Остановить ComfyUI? Текущий рендер прервётся.")) return;
+    b.disabled = true;
+    act(() => api(`/api/comfy/${a}`, { method: "POST" }), COMFY_MSG[a]).then(() => { if (tab === "comfy") comfy(); });
+  }));
+}
+async function comfy() {
+  const el = $("#tab-comfy");
+  let d; try { d = await api("/api/comfy/log?lines=400"); } catch (e) { return; }
+  const alive = (S.app || {}).comfy_alive;
+  const keep = el.querySelector(".log-box"), atBottom = !keep || keep.scrollTop + keep.clientHeight >= keep.scrollHeight - 30;
+  el.innerHTML = `<div class="row space"><h2>ComfyUI ${alive ? '<span class="pill good">работает</span>' : '<span class="pill bad">не отвечает</span>'}</h2>
+    <div class="row">${alive ? '<button class="btn" data-comfy="restart">Перезапустить</button><button class="btn bad" data-comfy="stop">Остановить</button>' : '<button class="btn primary" data-comfy="start">Запустить</button>'}</div></div>
+    <p class="muted small">${d.hidden ? "Запуск без окна: вывод консоли — здесь (state/comfyui.log, прошлый запуск — comfyui.prev.log)." : "Скрытый запуск выключен в настройках — вывод в окне консоли."}
+    Если ComfyUI запущен вручную через .bat, его вывод здесь не виден.</p>
+    <div class="card log log-box" style="max-height:65vh;overflow:auto">${esc(d.log) || '<span class="muted">журнал пуст</span>'}</div>`;
+  const box = el.querySelector(".log-box"); if (atBottom) box.scrollTop = box.scrollHeight;
+  bindComfy();
+}
+
 // ---------- журнал ----------
 function log() {
   $("#tab-log").innerHTML = `<h2>Журнал</h2><div class="card log">${S.log.map((l) => `<div><span class="muted">${esc((l.t || "").replace("T", " ").slice(0, 19))}</span> ${esc(l.msg)}</div>`).join("") || "пусто"}</div>`;
@@ -209,6 +235,7 @@ async function settings() {
     <label>Адрес ComfyUI</label><input id="s-url" value="${esc(s.comfy_url)}">
     <label>Папка ComfyUI (где input/ и output/)</label><input id="s-root" value="${esc(s.comfy_root)}">
     <label>Файл запуска ComfyUI (.bat), пусто — не запускать самой</label><input id="s-bat" value="${esc(s.comfy_start_bat)}">
+    <label><input type="checkbox" id="s-hidden" style="width:auto" ${s.comfy_hidden ? "checked" : ""}> Запускать ComfyUI без окна консоли (вывод — во вкладке ComfyUI)</label>
     <label>Скорость H3, секунд счёта на 1 с видео (уточняется сама)</label><input id="s-speed" type="number" step="0.1" value="${s.sec_per_video_sec}"></div>
   <div class="card"><h3>Приложение</h3>
     <label>Рабочая папка (общая с Claude)</label><input id="s-ws" value="${esc(s.workspace)}">
@@ -227,7 +254,7 @@ async function settings() {
   $("#s-save").onclick = () => act(async () => {
     const r = await api("/api/settings", { method: "POST", json: {
       youtube_playlist_id: $("#s-playlist").value.trim(), comfy_url: $("#s-url").value.trim(), comfy_root: $("#s-root").value.trim(),
-      comfy_start_bat: $("#s-bat").value.trim(), sec_per_video_sec: parseFloat($("#s-speed").value) || 27, workspace: $("#s-ws").value.trim(),
+      comfy_start_bat: $("#s-bat").value.trim(), comfy_hidden: $("#s-hidden").checked, sec_per_video_sec: parseFloat($("#s-speed").value) || 27, workspace: $("#s-ws").value.trim(),
       port: parseInt($("#s-port").value) || 8765, remote_access: $("#s-remote").checked, autostart: $("#s-auto").checked,
       render_window: { mode: $("#s-mode").value, start: $("#s-start").value.trim(), end: $("#s-end").value.trim() } } });
     if (r.restart_needed) toast("Сохранено. Перезапусти приложение (трей → Выход, потом снова запусти)");

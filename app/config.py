@@ -45,6 +45,7 @@ class Settings(BaseModel):
     comfy_root: str = "C:/ComfyUI-Easy-Install/ComfyUI"
     # .bat для запуска ComfyUI, если он не отвечает. Пусто — не запускать.
     comfy_start_bat: str = "C:/ComfyUI-Easy-Install/Start ComfyUI SageAttention.bat"
+    comfy_hidden: bool = True  # запускать ComfyUI без окна консоли, вывод — в state/comfyui.log
     render_window: RenderWindow = Field(default_factory=RenderWindow)
     # Скорость H3: секунд счёта на 1 с видео (калибруется по факту).
     sec_per_video_sec: float = 27.0

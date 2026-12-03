@@ -210,6 +210,22 @@ def create_app(engine: Engine) -> FastAPI:
     def thumb(ep_id: str, rel: str = Body(..., embed=True)):
         return _act(engine.choose_thumbnail, ep_id, rel)
 
+    @app.post("/api/comfy/{action}")
+    def comfy_action(action: str):
+        fn = {"start": engine.comfy_start, "stop": engine.comfy_stop, "restart": engine.comfy_restart}.get(action)
+        if not fn:
+            raise HTTPException(404)
+        try:
+            return {"result": fn()}
+        except RuntimeError as e:
+            raise HTTPException(400, str(e))
+
+    @app.get("/api/comfy/log")
+    def comfy_log(lines: int = 300):
+        from . import comfy_proc
+
+        return {"log": comfy_proc.tail(ws().root, min(max(lines, 10), 2000)), "hidden": engine.settings.comfy_hidden}
+
     @app.post("/api/engine/pause")
     def pause(paused: bool = Body(..., embed=True)):
         engine.paused = paused
