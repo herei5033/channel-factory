@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<title>Channel Factory</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="auth" class="auth hidden">
+  <form id="auth-form" class="card auth-card">
+    <h1>Channel Factory</h1>
+    <p id="auth-hint" class="muted"></p>
+    <input id="auth-pw" type="password" autocomplete="current-password" placeholder="Пароль" required>
+    <input id="auth-pw2" type="password" autocomplete="new-password" placeholder="Повтори пароль" class="hidden">
+    <button type="submit" class="btn primary">Войти</button>
+    <p id="auth-err" class="err"></p>
+  </form>
+</div>
+
+<div id="main" class="hidden">
+  <header>
+    <div class="brand">Channel Factory <span id="ver" class="muted small"></span></div>
+    <nav id="tabs">
+      <button data-tab="overview" class="active">Обзор</button>
+      <button data-tab="ideas">Идеи <span id="ideas-badge" class="badge hidden"></span></button>
+      <button data-tab="episodes">Серии <span id="ep-badge" class="badge hidden"></span></button>
+      <button data-tab="stats">Статистика</button>
+      <button data-tab="log">Журнал</button>
+      <button data-tab="settings">Настройки</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-overview"></section>
+    <section id="tab-ideas" class="hidden"></section>
+    <section id="tab-episodes" class="hidden"></section>
+    <section id="tab-stats" class="hidden"></section>
+    <section id="tab-log" class="hidden"></section>
+    <section id="tab-settings" class="hidden"></section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-body card"><button class="close" id="modal-close">×</button><div id="modal-content"></div></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>

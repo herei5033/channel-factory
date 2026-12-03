@@ -1,0 +1,63 @@
+name: build-exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt pytest httpx
+      - run: python -m pytest -q
+
+  windows-exe:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - name: PyInstaller
+        run: >
+          pyinstaller --noconfirm --onefile --noconsole --name ChannelFactory --paths .
+          --add-data "app/static;app/static"
+          --collect-all imageio_ffmpeg
+          --collect-data googleapiclient
+          --hidden-import pystray._win32
+          app/main.py
+      - name: Smoke test (exe стартует и отвечает)
+        shell: pwsh
+        run: |
+          $env:APPDATA = "$env:RUNNER_TEMP\appdata"
+          New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
+          $p = Start-Process dist\ChannelFactory.exe -ArgumentList "--background" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 2
+            try { $r = Invoke-RestMethod http://127.0.0.1:8765/api/auth; $ok = $true; break } catch {}
+          }
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { Get-Content "$env:APPDATA\ChannelFactory\app.log" -ErrorAction SilentlyContinue; exit 1 }
+          Write-Host "exe отвечает, версия $($r.version)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChannelFactory
+          path: dist/ChannelFactory.exe
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ChannelFactory.exe
